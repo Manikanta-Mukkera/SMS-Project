@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Student Management System</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    .navbar, .card, .modal-content {
+      transition: all 0.3s ease-in-out;
+    }
+    .card:hover {
+      transform: scale(1.03);
+      box-shadow: 0px 8px 20px rgba(0,0,0,0.3);
+    }
+    .dashboard-card {
+      cursor: pointer;
+      transition: transform 0.3s;
+    }
+    .dashboard-card:hover {
+      transform: translateY(-8px);
+    }
+  </style>
+</head>
+<body class="bg-light">
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow">
+    <div class="container-fluid">
+      <a class="navbar-brand fw-bold" href="javascript:void(0)" onclick="goHome()">🎓 Student Manager</a>
+    </div>
+  </nav>
+
+  <div class="container my-5" id="homeScreen">
+    <h2 class="text-center mb-4">Welcome to Student Management System</h2>
+    <div class="row text-center">
+      <div class="col-md-4">
+        <div class="card p-4 dashboard-card shadow-lg" onclick="showAddStudentForm()">
+          <h3>➕ Add Student</h3>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card p-4 dashboard-card shadow-lg" onclick="showStudentsList()">
+          <h3>📋 Show Students</h3>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card p-4 dashboard-card shadow-lg" onclick="showPerformance()">
+          <h3>📊 Performance</h3>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="container my-5 d-none" id="studentsSection">
+    <div class="d-flex justify-content-between mb-3">
+      <h3>All Students</h3>
+      <div>
+        <button class="btn btn-success me-2" onclick="showAddStudentForm()">➕ Add Student</button>
+        <button class="btn btn-outline-primary" id="printBtn">🖨️ Print</button>
+        <button class="btn btn-outline-secondary" id="exportCsvBtn">⬇️ Export CSV</button>
+      </div>
+    </div>
+    <input type="text" class="form-control mb-3" id="searchInput" placeholder="🔍 Search by name or ID">
+    <div class="row" id="studentsGrid"></div>
+  </div>
+
+  <div class="modal fade" id="studentModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <form id="studentForm">
+          <div class="modal-header">
+            <h5 class="modal-title">Add Student</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" id="editIndex">
+            <div class="mb-3"><label>ID</label><input type="text" id="studentId" class="form-control" required></div>
+            <div class="mb-3"><label>Name</label><input type="text" id="studentName" class="form-control" required></div>
+            <div class="mb-3">
+              <label>Year</label>
+              <select id="studentYear" class="form-select">
+                <option value="">Select Year</option>
+                <option>1st Year</option>
+                <option>2nd Year</option>
+                <option>3rd Year</option>
+                <option>4th Year</option>
+              </select>
+            </div>
+            <div class="mb-3"><label>Department</label><input type="text" id="studentDept" class="form-control"></div>
+            <div class="mb-3"><label>Email</label><input type="email" id="studentEmail" class="form-control"></div>
+            <div class="mb-3"><label>Phone</label><input type="text" id="studentPhone" class="form-control"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="submit" class="btn btn-primary">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="marksModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <form id="marksForm">
+          <div class="modal-header">
+            <h5 class="modal-title">Enter Marks</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" id="marksStudentIndex">
+            <div id="subjectsContainer"></div>
+            <button type="button" class="btn btn-sm btn-success mt-2" onclick="addSubjectRow()">➕ Add Subject</button>
+          </div>
+          <div class="modal-footer">
+            <button type="submit" class="btn btn-primary">Save Marks</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="reportModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Report Card</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="reportContent"></div>
+      </div>
+    </div>
+  </div>
+
+<div class="container my-5 d-none" id="performanceSection">
+  <h2 class="mb-4 text-center">📊 Student Performance</h2>
+  <div id="performanceContainer"></div>
+</div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    let STUDENTS = JSON.parse(localStorage.getItem('students')||'[]');
+    const studentModal = new bootstrap.Modal(document.getElementById('studentModal'));
+    const marksModal = new bootstrap.Modal(document.getElementById('marksModal'));
+    const reportModal = new bootstrap.Modal(document.getElementById('reportModal'));
+
+    function saveData(){ localStorage.setItem('students', JSON.stringify(STUDENTS)); }
+
+    function showAddStudentForm(){
+      studentForm.reset();
+      editIndex.value='';
+      studentModal.show();
+    }
+
+    function showStudentsList(){
+      homeScreen.classList.add('d-none');
+      performanceSection.classList.add('d-none');
+      studentsSection.classList.remove('d-none');
+      renderStudents();
+    }
+
+
+    function renderStudents(){
+      const grid = studentsGrid;
+      const search = searchInput.value.toLowerCase();
+      grid.innerHTML='';
+      STUDENTS.filter(s=> s.name.toLowerCase().includes(search) || s.id.toLowerCase().includes(search))
+      .forEach((s,i)=>{
+        grid.innerHTML += `
+          <div class="col-md-4">
+            <div class="card mb-3 shadow">
+              <div class="card-body">
+                <h5>${s.name}</h5>
+                <p>ID: ${s.id}<br>Year: ${s.year||''}<br>Department: ${s.dept||''}<br>Email: ${s.email||''}<br>Phone: ${s.phone||''}</p>
+                <button class="btn btn-sm btn-warning me-2" onclick="editStudent(${i})">✏️ Edit</button>
+                <button class="btn btn-sm btn-success me-2" onclick="openMarks(${i})">📚 Marks</button>
+                <button class="btn btn-sm btn-info me-2" onclick="viewReport(${i})">📄 Report</button>
+                <button class="btn btn-sm btn-danger" onclick="deleteStudent(${i})">🗑️ Delete</button>
+              </div>
+            </div>
+          </div>`;
+      });
+    }
+
+    studentForm.addEventListener('submit', e=>{
+      e.preventDefault();
+      const student = {
+        id:studentId.value, 
+        name:studentName.value,
+        year:studentYear.value, 
+        dept:studentDept.value,
+        email:studentEmail.value, 
+        phone:studentPhone.value,
+        marks:[]
+      };
+      const idx=editIndex.value;
+      if(idx==='') STUDENTS.push(student);
+      else {
+        student.marks = STUDENTS[idx].marks||[];
+        STUDENTS[idx]=student;
+      }
+      saveData(); studentModal.hide(); renderStudents();
+    });
+
+    function editStudent(i){
+      const s=STUDENTS[i];
+      studentId.value=s.id; studentName.value=s.name;
+      studentYear.value=s.year; studentDept.value=s.dept;
+      studentEmail.value=s.email; studentPhone.value=s.phone;
+      editIndex.value=i;
+      studentModal.show();
+    }
+
+    function deleteStudent(i){
+      if(confirm('Delete this student?')){ STUDENTS.splice(i,1); saveData(); renderStudents(); }
+    }
+
+    function openMarks(i){
+      marksStudentIndex.value=i;
+      subjectsContainer.innerHTML='';
+      (STUDENTS[i].marks||[]).forEach(m=> addSubjectRow(m.subject,m.marks,m.total));
+      marksModal.show();
+    }
+
+    function addSubjectRow(sub='',marks='',total=''){
+      subjectsContainer.innerHTML += `
+        <div class="row mb-2">
+          <div class="col"><input class="form-control" placeholder="Subject" value="${sub}"></div>
+          <div class="col"><input class="form-control" type="number" placeholder="Marks" value="${marks}"></div>
+          <div class="col"><input class="form-control" type="number" placeholder="Total" value="${total}"></div>
+        </div>`;
+    }
+
+    marksForm.addEventListener('submit',e=>{
+      e.preventDefault();
+      const idx=marksStudentIndex.value;
+      const rows=subjectsContainer.querySelectorAll('.row');
+      const marks=[];
+      rows.forEach(r=>{
+        const inputs=r.querySelectorAll('input');
+        if(inputs[0].value) marks.push({subject:inputs[0].value,marks:+inputs[1].value,total:+inputs[2].value});
+      });
+      STUDENTS[idx].marks=marks;
+      saveData(); marksModal.hide();
+    });
+
+    function viewReport(i){
+      const s=STUDENTS[i];
+      if(!s.marks||!s.marks.length){ reportContent.innerHTML='<p>No marks available.</p>'; reportModal.show(); return; }
+      let total=0, scored=0;
+      let rows=s.marks.map(m=>{scored+=m.marks; total+=m.total; return `<tr><td>${m.subject}</td><td>${m.marks}</td><td>${m.total}</td></tr>`}).join('');
+      const perc=((scored/total)*100).toFixed(2);
+      let perf=perc>=75?'Excellent':perc>=50?'Average':'Poor';
+      reportContent.innerHTML=`
+        <h5>${s.name} (${s.id})</h5>
+        <p>Year: ${s.year||''} | Department: ${s.dept||''}</p>
+        <table class="table table-bordered"><tr><th>Subject</th><th>Marks</th><th>Total</th></tr>${rows}</table>
+        <p><b>Total:</b> ${scored}/${total} | <b>Percentage:</b> ${perc}%</p>
+        <p><span class="badge bg-${perf=='Excellent'?'success':perf=='Average'?'warning':'danger'}">${perf}</span></p>`;
+      reportModal.show();
+    }
+
+ STUDENTS = JSON.parse(localStorage.getItem('students')||'[]');
+
+ 
+  if (!localStorage.getItem('students') || JSON.parse(localStorage.getItem('students')).length === 0) {
+    const DUMMY_STUDENTS = [
+      { id: "S101", name: "Ajay", year: "1st Year", dept: "Computer Science", email: "ajay@example.com", phone: "900000001", marks: [{subject:"Math",marks:85,total:100},{subject:"Physics",marks:78,total:100}] },
+      { id: "S102", name: "Pavan kumar", year: "2nd Year", dept: "Electronics", email: "pavan@example.com", phone: "900000002", marks: [{subject:"Circuits",marks:90,total:100},{subject:"Math",marks:80,total:100}] },
+      { id: "S103", name: "srinadh", year: "3rd Year", dept: "Mechanical", email: "srinadh@example.com", phone: "900000003", marks: [{subject:"Thermodynamics",marks:70,total:100},{subject:"Math",marks:65,total:100}] },
+      { id: "S104", name: "Vivek", year: "4th Year", dept: "Computer Science", email: "vivek@example.com", phone: "900000004", marks: [{subject:"Algorithms",marks:92,total:100},{subject:"OS",marks:88,total:100}] },
+      { id: "S105", name: "Nani", year: "2nd Year", dept: "Electronics", email: "nani@example.com", phone: "900000005", marks: [{subject:"Signals",marks:75,total:100},{subject:"Physics",marks:80,total:100}] },
+      { id: "S106", name: "Priya", year: "1st Year", dept: "Mechanical", email: "priya@example.com", phone: "900000006", marks: [{subject:"Statics",marks:68,total:100},{subject:"Math",marks:72,total:100}] }
+    ];
+    localStorage.setItem('students', JSON.stringify(DUMMY_STUDENTS));
+  }
+
+   STUDENTS = JSON.parse(localStorage.getItem('students'));
+
+
+
+
+    exportCsvBtn.addEventListener('click',()=>{
+      const headers=['ID','Name','Year','Department','Email','Phone'];
+      let csv=headers.join(',')+'\n';
+      STUDENTS.forEach(s=>{
+        csv+=`${s.id},"${s.name}",${s.year},${s.dept},${s.email},${s.phone}\n`;
+      });
+      const blob=new Blob([csv],{type:'text/csv'});
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+      a.download='students.csv'; a.click();
+    });
+
+  printBtn.addEventListener('click', () => {
+  let html = `<h2>Student Profiles & Performance Report</h2><hr>`;
+
+  STUDENTS.forEach((s, i) => {
+    let total=0, scored=0;
+    if (s.marks && s.marks.length) {
+      s.marks.forEach(m => { scored += m.marks; total += m.total; });
+    }
+    const perc = total ? (scored / total * 100).toFixed(2) : "N/A";
+    s._percentage = total ? parseFloat(perc) : null;
+
+    html += `<h4>${i+1}. ${s.name} (${s.id})</h4>`;
+    html += `<p>Year: ${s.year||''} | Department: ${s.dept||''} | Email: ${s.email||''} | Phone: ${s.phone||''}</p>`;
+
+    if (s.marks && s.marks.length) {
+      html += `<table border="1" cellpadding="5" cellspacing="0" style="border-collapse: collapse; width: 100%;">
+        <tr>
+          <th>Subject</th>
+          <th>Marks</th>
+          <th>Total</th>
+        </tr>`;
+      s.marks.forEach(m => {
+        html += `<tr><td>${m.subject}</td><td>${m.marks}</td><td>${m.total}</td></tr>`;
+      });
+      html += `</table>`;
+      html += `<p><b>Percentage:</b> ${perc}%</p>`;
+    } else {
+      html += `<p><i>No marks available</i></p>`;
+    }
+
+    html += `<hr>`;
+  });
+
+
+
+
+  const w = window.open('', '_blank');
+  w.document.write(html);
+  w.document.close();
+  w.print();
+});
+
+
+function goHome(){
+  homeScreen.classList.remove('d-none');
+  studentsSection.classList.add('d-none');
+  performanceSection.classList.add('d-none');
+}
+
+
+
+    searchInput.addEventListener('input',renderStudents);
+
+    function renderPerformance() {
+  const container = document.getElementById("performanceContainer");
+  container.innerHTML = "";
+
+  if (STUDENTS.length === 0) {
+    container.innerHTML = "<p class='text-center text-muted'>No students available</p>";
+    return;
+  }
+
+  const grouped = {};
+  STUDENTS.forEach(s => {
+    const dept = s.dept || "Unknown";
+    if (!grouped[dept]) grouped[dept] = [];
+    grouped[dept].push(s);
+  });
+
+  Object.keys(grouped).forEach(dept => {
+    const deptBlock = document.createElement("div");
+    deptBlock.className = "mb-5 p-3 border rounded shadow-sm bg-light";
+
+    const header = document.createElement("h4");
+    header.textContent = "Department: " + dept;
+    header.className = "mb-3 text-primary";
+    deptBlock.appendChild(header);
+
+    grouped[dept].sort((a, b) => (b._percentage || 0) - (a._percentage || 0));
+
+    const table = document.createElement("table");
+    table.className = "table table-striped table-bordered";
+    table.innerHTML = `
+      <thead class="table-dark">
+        <tr>
+          <th>Rank</th>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Year</th>
+          <th>Email</th>
+          <th>Phone</th>
+          <th>Percentage</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${grouped[dept].map((s, i) => `
+          <tr>
+            <td>${i + 1}</td>
+            <td>${s.id}</td>
+            <td>${s.name}</td>
+            <td>${s.year || ''}</td>
+            <td>${s.email || ''}</td>
+            <td>${s.phone || ''}</td>
+            <td>${s._percentage ? s._percentage.toFixed(2) + "%" : "N/A"}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    `;
+
+    deptBlock.appendChild(table);
+    container.appendChild(deptBlock);
+  });
+}
+
+    function showPerformance(){
+  homeScreen.classList.add('d-none');
+  studentsSection.classList.add('d-none');
+  performanceSection.classList.remove('d-none');
+  renderPerformance(); // <-- updated
+}
+
+  </script>
+</body>
+</html>
